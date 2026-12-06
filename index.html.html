@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Numerix Studio | Gauss-Seidel</title>
+<style>
+:root{
+  --bg:#f3f6fb;--grid:#dfe7f2;--card:#ffffff;--card2:#f7f9fc;--ink:#13233d;--muted:#5d7090;--line:#e0e7f1;
+  --accent:#2f5fd0;--accent-ink:#ffffff;--accent-soft:#e9effd;--teal:#0e8f83;--amber:#d9862a;
+  --ok:#11804e;--ok-soft:#e2f5ea;--bad:#c2412d;--bad-soft:#fdeae5;--warn:#a96c12;--warn-soft:#fdf3df;
+  --shadow:0 1px 2px rgba(19,35,61,.04),0 10px 28px rgba(19,35,61,.07);
+  --mono:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+}
+body.dark{
+  --bg:#0c1423;--grid:#152239;--card:#111c30;--card2:#15233a;--ink:#e5edf9;--muted:#91a5c3;--line:#22324d;
+  --accent:#7ea4ff;--accent-ink:#0c1423;--accent-soft:#1a2a4a;--teal:#4fd1c0;--amber:#f0a94c;
+  --ok:#5fd39f;--ok-soft:#10301f;--bad:#ff8f7a;--bad-soft:#381a16;--warn:#f1c062;--warn-soft:#33270f;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:32px 32px;-webkit-mask-image:linear-gradient(to bottom,#000 0,transparent 520px);mask-image:linear-gradient(to bottom,#000 0,transparent 520px)}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+sub,sup{font-size:.72em;line-height:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+
+/* Top bar */
+.topbar{position:sticky;top:0;z-index:20;backdrop-filter:blur(12px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;align-items:center;gap:16px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;text-decoration:none;color:inherit}
+.logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-size:18px;box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 35%,transparent)}
+.brand b{font-size:18px;letter-spacing:-.3px}
+.brand span{font-weight:400;color:var(--muted)}
+.brand small{display:block;font-size:11.5px;color:var(--muted);margin-top:-2px}
+.seg{display:inline-flex;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--line);gap:2px}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:9px;cursor:pointer;font-weight:600;font-size:14px;color:var(--muted);transition:.15s}
+.seg button.active{background:var(--accent);color:var(--accent-ink);box-shadow:0 2px 8px color-mix(in srgb,var(--accent) 30%,transparent)}
+.seg button:not(.active):hover{color:var(--ink);background:var(--accent-soft)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 14px;font-weight:600;font-size:14px;cursor:pointer;transition:transform .08s,background .15s,border-color .15s,box-shadow .15s;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--accent-soft)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 30%,transparent)}
+.btn.primary:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 88%,#000);border-color:transparent}
+.btn.big{padding:12px 20px;font-size:15px;border-radius:12px}
+.btn.icon{padding:8px 11px}
+.btn .k{font:500 11px var(--mono);opacity:.75;border:1px solid currentColor;border-radius:5px;padding:0 4px;margin-left:4px}
+
+/* Hero */
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;align-items:center;padding:40px 0 28px}
+.eyebrow{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+.hero h1{font:600 46px/1.05 var(--serif);letter-spacing:-1.2px;margin-bottom:14px}
+.hero h1 em{font-style:italic;color:var(--accent)}
+.lead{color:var(--muted);font-size:16.5px;max-width:560px}
+.formula{background:linear-gradient(150deg,#14284d,#1d3a6e);color:#eaf1ff;border-radius:20px;padding:24px 26px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.formula::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(#4f7fe0 0,transparent 70%);opacity:.45}
+.formula small{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#9fb8e8}
+.fx{font:20px/1.4 var(--serif);margin:14px 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
+.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle}
+.frac>span:first-child{border-bottom:1.5px solid #c9d8f5;padding:0 6px 4px}
+.frac>span:last-child{padding-top:4px}
+.formula p{color:#b9cbec;font-size:13.5px;position:relative;z-index:1}
+
+/* Layout */
+.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow);min-width:0}
+.panel-h{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
+.step{font:600 12px var(--mono);color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:4px 8px;margin-top:2px}
+.panel-h h2{font:600 19px/1.3 var(--sans);letter-spacing:-.2px}
+.panel-h p{color:var(--muted);font-size:13.5px;margin-top:2px}
+.panel-h .actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.full{margin-top:20px}
+
+/* Fields */
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.field label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.input,select.input{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.stepper{display:flex}
+.stepper .input{border-radius:0;text-align:center;font-family:var(--mono);min-width:0}
+.stepper button{border:1px solid var(--line);background:var(--card2);width:38px;cursor:pointer;font-size:17px;color:var(--ink)}
+.stepper button:first-child{border-radius:10px 0 0 10px;border-right:0}
+.stepper button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.stepper button:hover:not(:disabled){background:var(--accent-soft)}
+.stepper button:disabled{opacity:.45;cursor:not-allowed}
+.check{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);cursor:pointer;user-select:none}
+.check input{accent-color:var(--accent);width:16px;height:16px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.hint{font-size:12.5px;color:var(--muted);margin-top:10px}
+.hint code,.mono{font-family:var(--mono)}
+
+/* Matrix grid */
+.matrix-wrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:14px;background:var(--card2)}
+#matrix{border-collapse:separate;border-spacing:0;font-family:var(--mono)}
+#matrix th{position:sticky;top:0;background:var(--card);color:var(--muted);font-weight:600;font-size:12px;padding:8px 6px;border-bottom:1px solid var(--line);z-index:2}
+#matrix tbody th{position:sticky;left:0;top:auto;z-index:1;border-bottom:0;border-right:1px solid var(--line);min-width:38px}
+#matrix th.corner{left:0;z-index:3}
+#matrix td{padding:3px}
+#matrix .bcol{border-left:2px dashed color-mix(in srgb,var(--accent) 45%,transparent);padding-left:7px}
+#matrix th.bcol{color:var(--accent)}
+.cell{width:84px;padding:7px 6px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:13.5px var(--mono);outline:none;transition:border-color .12s,box-shadow .12s}
+.cell:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.cell[readonly]{background:transparent;cursor:default}
+td.diag .cell{background:color-mix(in srgb,var(--teal) 10%,var(--card));border-color:color-mix(in srgb,var(--teal) 35%,var(--line))}
+td.bcol .cell{background:var(--accent-soft)}
+.cell.invalid{border-color:var(--bad)!important;background:var(--bad-soft)!important}
+.x0row th,.x0row td{border-top:1px solid var(--line)}
+.x0row .cell{background:color-mix(in srgb,var(--amber) 10%,var(--card))}
+.x0row td.note{font:12px var(--sans);color:var(--muted);text-align:left;padding-left:9px}
+
+.run{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px}
+.msg{font-size:14px;font-weight:500}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
+
+/* Stats & badges */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.stat span{font-size:12px;color:var(--muted);font-weight:600}
+.stat strong{display:block;font:600 18px/1.3 var(--mono);margin-top:4px;overflow-wrap:anywhere}
+.stat.ok{background:var(--ok-soft);border-color:transparent}.stat.ok strong{color:var(--ok)}
+.stat.bad{background:var(--bad-soft);border-color:transparent}.stat.bad strong{color:var(--bad)}
+.stat.warn{background:var(--warn-soft);border-color:transparent}.stat.warn strong{color:var(--warn)}
+.verdict{display:flex;gap:12px;align-items:flex-start;border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px}
+.verdict b{display:block}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}.verdict.bad{background:var(--bad-soft);color:var(--bad)}.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.verdict .ic{font-size:18px;line-height:1.2}
+.verdict p{color:var(--ink);opacity:.85;font-size:13px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{font:12px var(--mono);padding:3px 8px;border-radius:999px;background:var(--card2);border:1px solid var(--line)}
+.chip.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+.chip.bad{color:var(--bad);background:var(--bad-soft);border-color:transparent}
+details.more{margin-top:12px;font-size:13px;color:var(--muted)}
+details.more summary{cursor:pointer;font-weight:600}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;color:var(--muted);padding:26px 10px;border:1.5px dashed var(--line);border-radius:14px;font-size:14px}
+.empty .ic{font-size:24px;opacity:.6}
+
+/* Data tables */
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px}
+table.data{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+table.data th,table.data td{padding:8px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);font-size:13px}
+table.data td{font-family:var(--mono)}
+table.data th{position:sticky;top:0;background:var(--card);color:var(--muted);font-weight:600;font-size:12px;z-index:1}
+table.data th:first-child,table.data td:first-child{text-align:center;position:sticky;left:0;background:var(--card);z-index:1}
+table.data th:first-child{z-index:2}
+table.data tbody tr:nth-child(even) td{background:var(--card2)}
+table.data tbody tr:hover td{background:var(--accent-soft)}
+table.data tr.final td{background:var(--ok-soft)!important;font-weight:600}
+table.data tr.gap td{text-align:center;color:var(--muted);font-family:var(--sans);font-style:italic;background:var(--card2)}
+table.data th.gx{box-shadow:inset 0 -2px 0 var(--accent)}
+table.data th.ge{box-shadow:inset 0 -2px 0 var(--amber)}
+table.data th.gc{box-shadow:inset 0 -2px 0 var(--teal)}
+.yes{color:var(--ok);font-weight:600}.no{color:var(--bad)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-bottom:10px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+
+/* Chart */
+.chart{position:relative}
+.chart svg{width:100%;height:auto;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font:12px var(--mono);padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-115%);opacity:0;transition:opacity .1s}
+
+/* Water */
+.net svg{width:100%;max-width:420px;display:block;margin:4px auto 8px}
+.net text{font-family:var(--sans)}
+
+/* Dialog & toast */
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:24px;width:min(680px,94vw);box-shadow:0 30px 80px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(10,20,40,.45);backdrop-filter:blur(3px)}
+dialog h3{font-size:19px;margin-bottom:6px}
+dialog textarea{width:100%;min-height:220px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);color:var(--ink);font:13px/1.5 var(--mono);resize:vertical;outline:none}
+dialog textarea:focus{border-color:var(--accent)}
+.dlg-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+.dlg-actions .spacer{margin-right:auto}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 12px 30px rgba(0,0,0,.25);transition:.25s;pointer-events:none;z-index:50;max-width:90vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.bad{background:var(--bad);color:#fff}.toast.ok{background:var(--ok);color:#fff}
+
+footer{padding:36px 0 44px;text-align:center;color:var(--muted);font-size:13px}
+footer b{color:var(--ink);font-weight:600}
+[hidden]{display:none!important}
+
+@media(max-width:960px){.layout,.hero{grid-template-columns:1fr}.hero h1{font-size:38px}}
+@media(max-width:640px){.wrap{padding:0 14px}.topbar .wrap{height:auto;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}.seg{order:3;width:100%}.seg button{flex:1}.panel{padding:16px}.hero{padding-top:24px}.hero h1{font-size:32px}.panel-h{flex-wrap:wrap}.panel-h .actions{margin-left:0}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="#"><span class="logo">◈</span><div><b>numerix<span> studio</span></b><small>Laboratorio de métodos numéricos</small></div></a>
+  <div class="seg" role="tablist" aria-label="Modo">
+    <button id="general" class="active" role="tab">▦ Sistema personalizado</button>
+    <button id="water" role="tab">💧 Distribución de agua</button>
+  </div>
+  <button id="theme" class="btn icon" title="Cambiar tema" aria-label="Cambiar tema">☾</button>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Métodos Numéricos I · Equipo Numerix</p>
+      <h1>Gauss-Seidel,<br><em>paso a paso.</em></h1>
+      <p class="lead">Resuelve sistemas lineales <b>Ax = b</b> de cualquier tamaño por aproximaciones sucesivas, revisa las condiciones de convergencia, comprueba el resultado y exporta todo a Excel.</p>
+    </div>
+    <div class="formula">
+      <small>Fórmula de actualización</small>
+      <div class="fx">x<sub>i</sub><sup>(k+1)</sup> =
+        <span class="frac"><span>b<sub>i</sub> − Σ<sub>j&lt;i</sub> a<sub>ij</sub>x<sub>j</sub><sup>(k+1)</sup> − Σ<sub>j&gt;i</sub> a<sub>ij</sub>x<sub>j</sub><sup>(k)</sup></span><span>a<sub>ii</sub></span></span>
+      </div>
+      <p>Cada variable nueva se usa de inmediato en el cálculo de las siguientes. Se detiene cuando |x<sup>(k)</sup> − x<sup>(k−1)</sup>| &lt; tolerancia en todas las variables.</p>
+    </div>
+  </section>
+
+  <div class="layout">
+    <div class="col">
+      <section class="panel" id="waterPanel" hidden>
+        <div class="panel-h"><span class="step">00</span><div><h2>Red de distribución</h2><p>Modelo lineal hipotético: cada zona se conecta al depósito y a dos vecinas con la misma conductancia.</p></div></div>
+        <div class="fields">
+          <div class="field"><label for="head">Carga del depósito H (m)</label><input class="input" id="head" inputmode="decimal" value="100"></div>
+          <div class="field"><label for="cond">Conductancia c (L/s·m)</label><input class="input" id="cond" inputmode="decimal" value="1"></div>
+        </div>
+        <div class="fields" id="demands"></div>
+        <div class="net"><svg viewBox="0 0 360 270" aria-label="Red de cuatro zonas">
+          <g stroke="color-mix(in srgb, var(--accent) 45%, transparent)" stroke-width="3" fill="none" stroke-linecap="round">
+            <path d="M180 44 L70 110 M180 44 L290 110 M180 44 L70 215 M180 44 L290 215"/>
+            <path d="M70 110 H290 V215 H70 Z" stroke="var(--teal)" stroke-opacity=".55"/>
+          </g>
+          <rect x="120" y="8" width="120" height="38" rx="11" fill="var(--accent)"/>
+          <text x="180" y="32" text-anchor="middle" fill="var(--accent-ink)" font-size="12.5" font-weight="600" id="tank">Depósito</text>
+          <g id="nodes"></g>
+        </svg></div>
+        <p class="hint">Balance en cada zona: c(H − h<sub>i</sub>) + Σ c(h<sub>j</sub> − h<sub>i</sub>) = d<sub>i</sub> &nbsp;⇒&nbsp; 3c·h<sub>i</sub> − c·Σh<sub>j</sub> = c·H − d<sub>i</sub>.</p>
+        <div id="waterOut"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-h"><span class="step">01</span><div><h2>Datos del sistema</h2><p>Matriz aumentada [A | b] y vector inicial x⁰.</p></div></div>
+        <div class="fields">
+          <div class="field"><label for="n">Número de variables</label>
+            <div class="stepper"><button id="nMinus" aria-label="Quitar variable">−</button><input class="input" id="n" inputmode="numeric" value="4"><button id="nPlus" aria-label="Agregar variable">+</button></div></div>
+          <div class="field"><label for="eps">Tolerancia</label><input class="input" id="eps" inputmode="decimal" value="0.001"></div>
+          <div class="field"><label for="limit">Máx. iteraciones</label><input class="input" id="limit" inputmode="numeric" value="500"></div>
+          <div class="field"><label for="crit">Criterio de error</label>
+            <select class="input" id="crit"><option value="abs">Absoluto |Δx|</option><option value="rel">Relativo |Δx| / |x|</option></select></div>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="create">⤢ Redimensionar</button>
+          <button class="btn" id="btnExample">★ Ejemplo</button>
+          <button class="btn" id="btnRandom">⚄ Aleatoria</button>
+          <button class="btn" id="btnPaste">⎘ Pegar / importar</button>
+          <button class="btn" id="btnReorder" title="Reordena filas para lograr dominancia diagonal o quitar ceros de la diagonal">⇅ Reordenar filas</button>
+          <button class="btn" id="btnClear">⌫ Limpiar</button>
+        </div>
+        <div class="matrix-wrap"><table id="matrix"></table></div>
+        <p class="hint">Acepta decimales con punto o coma y fracciones (<code>1/3</code>). <b>Enter</b> o ↑↓ para moverte. Puedes pegar un bloque copiado de Excel directamente en cualquier celda.</p>
+        <div class="run">
+          <button class="btn primary big" id="solve">▶ Calcular Gauss-Seidel <span class="k">Ctrl+Enter</span></button>
+          <label class="check"><input type="checkbox" id="strict"> Exigir dominancia diagonal estricta</label>
+        </div>
+        <p id="message" class="msg" role="status" style="margin-top:12px"></p>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <div class="panel-h"><span class="step">02</span><div><h2>Condiciones de convergencia</h2><p>Se revisan antes de iterar.</p></div></div>
+        <div id="validation"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-h"><span class="step">03</span><div><h2>Vector solución</h2><p>Comparado con eliminación gaussiana (método directo).</p></div></div>
+        <div id="solution"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-h"><span class="step">04</span><div><h2>Convergencia</h2><p>Error máximo por iteración (escala logarítmica).</p></div></div>
+        <div id="chart" class="chart"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel full">
+    <div class="panel-h"><span class="step">05</span><div><h2>Tabla de iteraciones</h2><p id="iterHint">«Sí» cuando el error de esa variable es menor que la tolerancia.</p></div>
+      <div class="actions"><button class="btn primary" id="xlsx" disabled>⬇ Descargar Excel (.xlsx)</button><button class="btn" id="csv" disabled>CSV</button></div></div>
+    <div id="iterations"></div>
+  </section>
+
+  <section class="panel full">
+    <div class="panel-h"><span class="step">06</span><div><h2>Comprobación Ax ≈ b</h2><p>Sustituye la solución en el sistema original.</p></div></div>
+    <div id="check"></div>
+  </section>
+</main>
+
+<footer class="wrap">◈ <b>Numerix Studio</b> · Karen Paulina Ángeles Santiaguillo · Alan Santiago Aldama Hernández</footer>
+
+<dialog id="pasteDlg">
+  <h3>Pegar o importar matriz aumentada</h3>
+  <p class="hint" style="margin:0">Una fila por línea con <b>n coeficientes y luego b</b> (n + 1 valores). Separa con tabulador (copiado de Excel), punto y coma, espacios o comas. El tamaño se ajusta solo.</p>
+  <textarea id="pasteText" spellcheck="false" placeholder="4	-1	0	15&#10;-1	4	-1	10&#10;0	-1	4	10"></textarea>
+  <div class="dlg-actions">
+    <label class="btn spacer" for="pasteFile">📄 Abrir .csv / .txt</label><input type="file" id="pasteFile" accept=".csv,.txt,.tsv,text/plain" hidden>
+    <button class="btn" id="pasteCancel">Cancelar</button>
+    <button class="btn primary" id="pasteOk">Importar</button>
+  </div>
+</dialog>
+<div id="toast" class="toast" role="alert"></div>
+
+<!-- ===================== NÚCLEO NUMÉRICO (sin DOM) ===================== -->
+<script id="core">
+"use strict";
+/* Convierte texto a número: acepta coma decimal, fracciones a/b y notación científica. */
+function parseNum(raw){
+  let s=String(raw??'').trim().replace(/[\s ]/g,'').replace(/[−–]/g,'-');
+  if(s==='')return NaN;
+  if(s.includes('/')){
+    const p=s.split('/');if(p.length!==2)return NaN;
+    const a=parseNum(p[0]),b=parseNum(p[1]);
+    return Number.isFinite(a)&&Number.isFinite(b)&&b!==0?a/b:NaN;
+  }
+  const commas=(s.match(/,/g)||[]).length;
+  if(commas===1&&!s.includes('.'))s=s.replace(',','.');
+  else if(commas>0)return NaN;
+  if(!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s))return NaN;
+  return Number(s);
+}
+
+/* Eliminación gaussiana con pivoteo parcial: determinante y solución directa de referencia. */
+function luSolve(A,b){
+  const n=A.length,M=A.map(r=>r.slice()),y=b.slice();
+  let scale=0;for(const r of A)for(const v of r)scale=Math.max(scale,Math.abs(v));
+  let sign=1,logAbs=0;
+  for(let k=0;k<n;k++){
+    let p=k;for(let i=k+1;i<n;i++)if(Math.abs(M[i][k])>Math.abs(M[p][k]))p=i;
+    if(Math.abs(M[p][k])<=1e-12*scale||scale===0)return {singular:true,det:0,log10det:-Infinity,sign:0,x:null};
+    if(p!==k){[M[p],M[k]]=[M[k],M[p]];[y[p],y[k]]=[y[k],y[p]];sign=-sign}
+    const piv=M[k][k];if(piv<0)sign=-sign;logAbs+=Math.log10(Math.abs(piv));
+    for(let i=k+1;i<n;i++){
+      const f=M[i][k]/piv;if(f===0)continue;
+      const Mi=M[i],Mk=M[k];
+      for(let j=k+1;j<n;j++)Mi[j]-=f*Mk[j];
+      Mi[k]=0;y[i]-=f*y[k];
+    }
+  }
+  const x=new Array(n);
+  for(let i=n-1;i>=0;i--){let s=y[i];for(let j=i+1;j<n;j++)s-=M[i][j]*x[j];x[i]=s/M[i][i]}
+  return {singular:false,det:sign*Math.pow(10,logAbs),log10det:logAbs,sign,x};
+}
+
+/* Prueba de Cholesky: true si A (simétrica) es definida positiva. */
+function isPosDef(A){
+  const n=A.length,L=Array.from({length:n},()=>new Float64Array(n));
+  for(let j=0;j<n;j++){
+    let s=A[j][j];for(let k=0;k<j;k++)s-=L[j][k]*L[j][k];
+    if(!(s>0))return false;
+    L[j][j]=Math.sqrt(s);
+    for(let i=j+1;i<n;i++){let t=A[i][j];for(let k=0;k<j;k++)t-=L[i][k]*L[j][k];L[i][j]=t/L[j][j]}
+  }
+  return true;
+}
+
+/* y = T·v con T = −(D+L)⁻¹U, la matriz de iteración de Gauss-Seidel. */
+function applyT(A,v){
+  const n=A.length,y=new Array(n);
+  for(let i=0;i<n;i++){let s=0;const r=A[i];for(let j=i+1;j<n;j++)s-=r[j]*v[j];for(let j=0;j<i;j++)s-=r[j]*y[j];y[i]=s/r[i]}
+  return y;
+}
+/* Radio espectral ρ(T) estimado con potencias: ρ = lim ‖Tᵏv‖^(1/k). GS converge para todo x⁰ ⇔ ρ(T) < 1. */
+function spectralRadiusGS(A){
+  const n=A.length;
+  let v=Array.from({length:n},(_,i)=>1+0.5*Math.sin(1.7*i+0.3));
+  let nv=Math.sqrt(v.reduce((s,a)=>s+a*a,0));v=v.map(a=>a/nv);
+  const K=Math.max(30,Math.min(600,Math.floor(4e7/(n*n+1)))),logs=[];
+  for(let k=0;k<K;k++){
+    const y=applyT(A,v);let s=0;for(const a of y)s+=a*a;const nr=Math.sqrt(s);
+    if(nr===0)return 0;if(!Number.isFinite(nr))return Infinity;
+    logs.push(Math.log(nr));v=y.map(a=>a/nr);
+  }
+  const tail=logs.slice(Math.floor(K/2));
+  return Math.exp(tail.reduce((s,a)=>s+a,0)/tail.length);
+}
+
+function analyze(A,b){
+  const n=A.length;let scale=0;for(const r of A)for(const v of r)scale=Math.max(scale,Math.abs(v));
+  const diagZero=[];A.forEach((r,i)=>{if(r[i]===0)diagZero.push(i)});
+  const rowsDom=A.map((r,i)=>{let off=0;for(let j=0;j<n;j++)if(j!==i)off+=Math.abs(r[j]);const d=Math.abs(r[i]);return {d,off,strict:d>off}});
+  const strict=rowsDom.every(r=>r.strict);
+  let symmetric=true;
+  for(let i=0;i<n&&symmetric;i++)for(let j=i+1;j<n;j++)if(Math.abs(A[i][j]-A[j][i])>1e-12*Math.max(1,scale)){symmetric=false;break}
+  const spd=symmetric&&isPosDef(A);
+  const lu=luSolve(A,b);
+  const rho=diagZero.length?NaN:spectralRadiusGS(A);
+  return {n,diagZero,rowsDom,strict,symmetric,spd,singular:lu.singular,det:lu.det,log10det:lu.log10det,detSign:lu.sign,direct:lu.x,rho};
+}
+
+/* Método de Gauss-Seidel. Para cuando el error de TODAS las variables es < tol. */
+function gaussSeidel(A,b,x0,tol,limit,crit){
+  const n=A.length,x=x0.slice(),rows=[];let status='limit';
+  for(let k=1;k<=limit;k++){
+    const old=x.slice();
+    for(let i=0;i<n;i++){const r=A[i];let s=b[i];for(let j=0;j<n;j++)if(j!==i)s-=r[j]*x[j];x[i]=s/r[i]}
+    if(!x.every(Number.isFinite)){status='diverged';break}
+    const e=new Array(n);let max=0;
+    for(let i=0;i<n;i++){const d=Math.abs(x[i]-old[i]);e[i]=crit==='rel'&&x[i]!==0?d/Math.abs(x[i]):d;if(e[i]>max)max=e[i]}
+    rows.push({k,x:x.slice(),e,max});
+    if(max<tol){status='converged';break}
+    if(max>1e150){status='diverged';break}
+  }
+  return {rows,status};
+}
+
+function residuals(A,b,x){
+  const ax=A.map(r=>r.reduce((s,a,j)=>s+a*x[j],0)),r=ax.map((v,i)=>Math.abs(v-b[i]));
+  return {ax,r,max:r.reduce((m,v)=>Math.max(m,v),0)};
+}
+
+/* Reordena filas: primero busca dominancia diagonal estricta; si no existe, al menos diagonal sin ceros. perm[nuevaFila]=filaOriginal */
+function findReorder(A){
+  const n=A.length,perm=new Array(n).fill(-1);let ok=true;
+  for(let i=0;i<n&&ok;i++){
+    const r=A[i],tot=r.reduce((s,v)=>s+Math.abs(v),0);let col=-1;
+    for(let j=0;j<n;j++)if(Math.abs(r[j])>tot-Math.abs(r[j])){col=j;break}
+    if(col<0||perm[col]!==-1)ok=false;else perm[col]=i;
+  }
+  if(ok)return {perm,kind:'dominant'};
+  const match=new Array(n).fill(-1);
+  const order=A.map(r=>r.map((_,j)=>j).filter(j=>r[j]!==0).sort((p,q)=>Math.abs(r[q])-Math.abs(r[p])));
+  const tryRow=(i,seen)=>{for(const j of order[i]){if(seen[j])continue;seen[j]=1;if(match[j]<0||tryRow(match[j],seen)){match[j]=i;return true}}return false};
+  for(let i=0;i<n;i++)if(!tryRow(i,new Uint8Array(n)))return null;
+  return {perm:match,kind:'nonzero'};
+}
+
+/* Texto pegado (Excel, CSV, espacios) → matriz de strings. */
+function splitLine(line){
+  if(line.includes('\t'))return line.split('\t');
+  if(line.includes(';'))return line.split(';');
+  const t=line.trim();
+  if(/,\s/.test(t))return t.split(/\s*,\s*/);
+  if(/\s/.test(t))return t.split(/\s+/);
+  return t.split(',');
+}
+function parseGridText(text){
+  return String(text).replace(/\r/g,'').split('\n').filter(l=>l.trim()).map(l=>{
+    const c=splitLine(l).map(s=>s.trim());while(c.length&&c[c.length-1]==='')c.pop();return c;
+  });
+}
+
+/* ---------- Generador XLSX real (Office Open XML + ZIP), sin librerías ---------- */
+function colName(c){let s='';c++;while(c>0){const m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=Math.floor((c-1)/26)}return s}
+function xesc(s){return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}
+function xcell(ref,c){
+  if(c==null)return '';
+  if(typeof c!=='object')c={v:c};
+  const s=c.s?` s="${c.s}"`:'';
+  if(c.f!==undefined)return `<c r="${ref}"${s}><f>${xesc(c.f)}</f>${typeof c.v==='number'&&Number.isFinite(c.v)?`<v>${c.v}</v>`:''}</c>`;
+  if(c.v===undefined||c.v===null||c.v==='')return s?`<c r="${ref}"${s}/>`:'';
+  if(typeof c.v==='number'&&Number.isFinite(c.v))return `<c r="${ref}"${s}><v>${c.v}</v></c>`;
+  let t=c.v;if(typeof t==='number')t=Number.isNaN(t)?'—':(t>0?'∞':'−∞');
+  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xesc(t)}</t></is></c>`;
+}
+function sheetXml(rows,{cols=[],freeze=null,merges=[],selected=false}={}){
+  let pane='';
+  if(freeze){const r=freeze.r||0,c=freeze.c||0,ap=r&&c?'bottomRight':r?'bottomLeft':'topRight';
+    pane=`<pane${c?` xSplit="${c}"`:''}${r?` ySplit="${r}"`:''} topLeftCell="${colName(c)}${r+1}" activePane="${ap}" state="frozen"/><selection pane="${ap}"/>`}
+  const cl=cols.length?`<cols>${cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`:'';
+  const data=rows.map((row,ri)=>row&&row.length?`<row r="${ri+1}">${row.map((c,ci)=>xcell(colName(ci)+(ri+1),c)).join('')}</row>`:'').join('');
+  const mg=merges.length?`<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:'';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView${selected?' tabSelected="1"':''} workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cl}<sheetData>${data}</sheetData>${mg}</worksheet>`;
+}
+const XLSX_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="0.0000000000"/><numFmt numFmtId="165" formatCode="0.000E+00"/></numFmts>
+<fonts count="7"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FF1F3F7A"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF11804E"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFC2412D"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF5D7090"/><name val="Calibri"/></font></fonts>
+<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2F5FD0"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2F5EA"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDEAE5"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF3FA"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EFFD"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD0DAE6"/></left><right style="thin"><color rgb="FFD0DAE6"/></right><top style="thin"><color rgb="FFD0DAE6"/></top><bottom style="thin"><color rgb="FFD0DAE6"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="13">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
+<xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="5" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+const S={head:1,num:2,sci:3,title:4,yes:5,no:6,label:7,text:8,sub:9,int:10,bval:11,numHi:12};
+
+function buildWorkbook(R){
+  const {A,b,x0,eps,limit,crit,an,gs,res}=R,n=A.length,rows=gs.rows,last=rows[rows.length-1],direct=an.direct;
+  const status={converged:'Convergió',limit:'Límite de iteraciones sin convergencia',diverged:'Divergió'}[gs.status];
+  const critTxt=crit==='rel'?'Relativo: |x(k) − x(k−1)| / |x(k)| < tolerancia en todas las variables':'Absoluto: |x(k) − x(k−1)| < tolerancia en todas las variables';
+  const detVal=Number.isFinite(an.det)?an.det:`≈ ${an.detSign<0?'−':''}10^${an.log10det.toFixed(3)}`;
+  const sheets=[];
+
+  // Hoja 1: Resumen
+  const r1=[[{v:'Numerix Studio — Método de Gauss-Seidel',s:S.title}],[{v:'Generado el '+R.date.toLocaleString('es-MX'),s:S.sub}],[],
+    [{v:'Parámetro',s:S.head},{v:'Valor',s:S.head}]];
+  const kv=[['Modo',R.mode==='water'?'Red de distribución de agua':'Sistema personalizado',S.text],['Tamaño del sistema',`${n} × ${n}`,S.text],['Tolerancia',eps,S.sci],
+    ['Criterio de paro',critTxt,S.text],['Máximo de iteraciones',limit,S.int],['Iteraciones realizadas',rows.length,S.int],['Estado',status,gs.status==='converged'?S.yes:S.no],
+    ['Error máximo final',last?last.max:'',S.sci],['Residuo máximo |Ax − b|',res.max,S.sci],['Determinante de A',detVal,typeof detVal==='number'?S.num:S.text],
+    ['Diagonal estrictamente dominante',an.strict?'Sí':'No',an.strict?S.yes:S.no],['Simétrica definida positiva',an.spd?'Sí':'No',an.spd?S.yes:S.no],
+    ['Radio espectral ρ(T) estimado',an.rho,S.num],['¿ρ(T) < 1? (converge para todo x⁰)',an.rho<1?'Sí':'No',an.rho<1?S.yes:S.no]];
+  for(const [k,v,s] of kv)r1.push([{v:k,s:S.label},{v,s}]);
+  r1.push([],[{v:'Solución',s:S.title}],[{v:'Variable',s:S.head},{v:'Gauss-Seidel',s:S.head},{v:'Eliminación gaussiana',s:S.head},{v:'|Diferencia|',s:S.head}]);
+  for(let i=0;i<n;i++){const xg=last?last.x[i]:NaN;r1.push([{v:'x'+(i+1),s:S.label},{v:xg,s:S.numHi},{v:direct?direct[i]:'',s:S.num},{v:direct?Math.abs(xg-direct[i]):'',s:S.sci}])}
+  sheets.push({name:'Resumen',xml:sheetXml(r1,{cols:[36,30,24,16],selected:true})});
+
+  // Hoja 2: Sistema (con fórmulas vivas de comprobación)
+  const top=4,xr=top+n+3,Lx=colName(n),cb=colName(n+1),cax=colName(n+2),cr=colName(n+3);
+  const r2=[[{v:'Sistema Ax = b',s:S.title}],[{v:'Las columnas Ax y |Ax − b| son fórmulas de Excel que usan la solución de la fila «x (Gauss-Seidel)».',s:S.sub}],[],
+    [{v:'',s:S.head},...Array.from({length:n},(_,j)=>({v:'x'+(j+1),s:S.head})),{v:'b',s:S.head},{v:'Ax (fórmula)',s:S.head},{v:'|Ax − b|',s:S.head}]];
+  for(let i=0;i<n;i++){const row=top+1+i;
+    r2.push([{v:'Fila '+(i+1),s:S.label},...A[i].map(v=>({v,s:S.text})),{v:b[i],s:S.bval},
+      {f:`SUMPRODUCT(B${row}:${Lx}${row},B$${xr}:${Lx}$${xr})`,v:res.ax[i],s:S.num},{f:`ABS(${cax}${row}-${cb}${row})`,v:res.r[i],s:S.sci}]);}
+  const mrow=[];mrow[n+2]={v:'Residuo máx.',s:S.label};mrow[n+3]={f:`MAX(${cr}${top+1}:${cr}${top+n})`,v:res.max,s:S.sci};r2.push(mrow,[]);
+  r2.push([{v:'x (Gauss-Seidel)',s:S.label},...(last?last.x:[]).map(v=>({v,s:S.numHi}))]);
+  r2.push([{v:'x (eliminación gaussiana)',s:S.label},...(direct||[]).map(v=>({v,s:S.num}))]);
+  r2.push([{v:'x⁰ (vector inicial)',s:S.label},...x0.map(v=>({v,s:S.text}))]);
+  sheets.push({name:'Sistema',xml:sheetXml(r2,{cols:[26,...Array(n).fill(14),14,18,14],freeze:{r:top,c:1}})});
+
+  // Hoja 3: Iteraciones
+  const et=crit==='rel'?'Error rel. ':'Error ';
+  const r3=[[{v:'k',s:S.head},...Array.from({length:n},(_,i)=>({v:'x'+(i+1),s:S.head})),...Array.from({length:n},(_,i)=>({v:et+(i+1),s:S.head})),
+    ...Array.from({length:n},(_,i)=>({v:'¿Cumple '+(i+1)+'?',s:S.head})),{v:'Error máximo',s:S.head}]];
+  r3.push([{v:0,s:S.int},...x0.map(v=>({v,s:S.num}))]);
+  for(const t of rows)r3.push([{v:t.k,s:S.int},...t.x.map(v=>({v,s:S.num})),...t.e.map(v=>({v,s:S.sci})),...t.e.map(v=>v<eps?{v:'Sí',s:S.yes}:{v:'No',s:S.no}),{v:t.max,s:S.sci}]);
+  sheets.push({name:'Iteraciones',xml:sheetXml(r3,{cols:[7,...Array(n).fill(16),...Array(n).fill(13),...Array(n).fill(11),14],freeze:{r:1,c:1}})});
+
+  // Hoja 4 (opcional): Red de agua
+  if(R.water){const w=R.water,r4=[[{v:'Red de distribución de agua (modelo lineal)',s:S.title}],[{v:`Depósito H = ${w.H} m · Conductancia c = ${w.c} L/(s·m)`,s:S.sub}],[],
+    [{v:'Zona',s:S.head},{v:'Demanda (L/s)',s:S.head},{v:'Carga h (m)',s:S.head},{v:'Caudal desde depósito (L/s)',s:S.head}]];
+    w.d.forEach((d,i)=>r4.push([{v:'Zona '+(i+1),s:S.label},{v:d,s:S.text},{v:w.h[i],s:S.num},{v:w.q[i],s:S.num}]));
+    r4.push([{v:'Total',s:S.label},{v:w.d.reduce((a,c)=>a+c,0),s:S.num},{v:'',s:S.text},{v:w.q.reduce((a,c)=>a+c,0),s:S.num}]);
+    sheets.push({name:'Red de agua',xml:sheetXml(r4,{cols:[16,18,18,28]})});}
+  return xlsxFiles(sheets);
+}
+function xlsxFiles(sheets){
+  const N='http://schemas.openxmlformats.org',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  return [
+    {name:'[Content_Types].xml',data:H+`<Types xmlns="${N}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+    {name:'_rels/.rels',data:H+`<Relationships xmlns="${N}/package/2006/relationships"><Relationship Id="rId1" Type="${N}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name:'xl/workbook.xml',data:H+`<workbook xmlns="${N}/spreadsheetml/2006/main" xmlns:r="${N}/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${xesc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`},
+    {name:'xl/_rels/workbook.xml.rels',data:H+`<Relationships xmlns="${N}/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${N}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${N}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {name:'xl/styles.xml',data:XLSX_STYLES},
+    ...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:s.xml}))
+  ];
+}
+const CRC_TABLE=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC_TABLE[(c^u8[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+/* ZIP sin compresión (método "store"), suficiente y válido para .xlsx */
+function zipBytes(files){
+  const enc=new TextEncoder(),parts=[],central=[],d=new Date();let offset=0;
+  const time=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),date=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  for(const f of files){
+    const name=enc.encode(f.name),data=enc.encode(f.data),crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,time,true);h.setUint16(12,date,true);
+    h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer),name,data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,time,true);c.setUint16(14,date,true);
+    c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);
+    c.setUint16(30,0,true);c.setUint16(32,0,true);c.setUint16(34,0,true);c.setUint16(36,0,true);c.setUint32(38,0,true);c.setUint32(42,offset,true);
+    central.push(new Uint8Array(c.buffer),name);
+    offset+=30+name.length+data.length;
+  }
+  const cdSize=central.reduce((s,p)=>s+p.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(4,0,true);e.setUint16(6,0,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);
+  e.setUint32(12,cdSize,true);e.setUint32(16,offset,true);e.setUint16(20,0,true);
+  const all=[...parts,...central,new Uint8Array(e.buffer)],out=new Uint8Array(all.reduce((s,p)=>s+p.length,0));
+  let o=0;for(const p of all){out.set(p,o);o+=p.length}
+  return out;
+}
+</script>
+
+<!-- ===================== INTERFAZ ===================== -->
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const EXAMPLE_A=[[3,-1,-1,0],[-1,3,0,-1],[-1,0,3,-1],[0,-1,-1,3]],EXAMPLE_B=[90,85,95,90],DEMANDS=[10,15,5,10];
+const ui={mode:'general',n:4,cells:[],x0cells:[],result:null};
+const hesc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function fmt(x,p=10){
+  if(typeof x!=='number')return String(x);
+  if(Number.isNaN(x))return '—';if(!Number.isFinite(x))return x>0?'∞':'−∞';if(x===0)return '0';
+  const a=Math.abs(x);
+  if(a>=1e-4&&a<1e12)return String(Number(x.toPrecision(p)));
+  return x.toExponential(Math.min(p,7)-1).replace(/e\+?(-?\d+)/,(_,d)=>`×10<sup>${d}</sup>`);
+}
+const fmtE=x=>Number.isFinite(x)?(x===0?'0':x.toExponential(3).replace(/e\+?(-?\d+)/,(_,d)=>`×10<sup>${d}</sup>`)):fmt(x);
+
+function toast(msg,type=''){const t=$('toast');t.textContent=msg;t.className='toast show '+type;clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast '+type,3600)}
+function setMsg(msg,type=''){$('message').textContent=msg;$('message').className='msg '+type}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+const empty=(ic,txt)=>`<div class="empty"><span class="ic">${ic}</span>${txt}</div>`;
+
+/* ---------- Matriz ---------- */
+function snapshot(){return {A:ui.cells.map(r=>r.slice(0,ui.n).map(c=>c.value)),b:ui.cells.map(r=>r[ui.n].value),x0:ui.x0cells.map(c=>c.value)}}
+function buildGrid(n,data={}){
+  n=Math.max(1,n|0);ui.n=n;$('n').value=n;
+  const ro=ui.mode==='water'?' readonly':'',v=x=>x==null?'':hesc(x);
+  let h='<thead><tr><th class="corner">#</th>';
+  for(let j=0;j<n;j++)h+=`<th>x<sub>${j+1}</sub></th>`;
+  h+='<th class="bcol">b</th></tr></thead><tbody>';
+  for(let i=0;i<n;i++){
+    h+=`<tr><th>${i+1}</th>`;
+    for(let j=0;j<=n;j++){
+      const val=j<n?data.A?.[i]?.[j]:data.b?.[i],cls=j===n?'bcol':j===i?'diag':'';
+      h+=`<td${cls?` class="${cls}"`:''}><input class="cell" inputmode="decimal" autocomplete="off" spellcheck="false" data-i="${i}" data-j="${j}" aria-label="Fila ${i+1}, ${j===n?'b':'x'+(j+1)}" value="${v(val)}"${ro}></td>`;
+    }
+    h+='</tr>';
+  }
+  h+='<tr class="x0row"><th title="Vector inicial">x⁰</th>';
+  for(let j=0;j<n;j++)h+=`<td><input class="cell" inputmode="decimal" autocomplete="off" data-x0="${j}" aria-label="x⁰ ${j+1}" value="${v(data.x0?.[j]??0)}"${ro}></td>`;
+  h+='<td class="bcol note">inicial</td></tr></tbody>';
+  $('matrix').innerHTML=h;
+  ui.cells=Array.from({length:n},()=>[]);
+  $('matrix').querySelectorAll('input[data-i]').forEach(el=>ui.cells[+el.dataset.i][+el.dataset.j]=el);
+  ui.x0cells=[...$('matrix').querySelectorAll('input[data-x0]')];
+  resetResults();
+}
+function resize(n){
+  if(!Number.isInteger(n)||n<1){setMsg('El número de variables debe ser un entero ≥ 1.','bad');return}
+  if(n>60&&n>ui.n&&!confirm(`Una cuadrícula de ${n}×${n} tiene ${n*(n+1)} celdas y puede tardar en dibujarse. Para sistemas grandes conviene «Pegar / importar». ¿Continuar?`)){$('n').value=ui.n;return}
+  buildGrid(n,snapshot());
+}
+function getCell(i,j){return i===ui.n?ui.x0cells[j]:ui.cells[i]?.[j]}
+
+function readSystem(){
+  const n=ui.n,A=[],b=[],x0=[],bad=[];
+  for(let i=0;i<n;i++){A.push([]);for(let j=0;j<=n;j++){const el=ui.cells[i][j],v=parseNum(el.value);if(!Number.isFinite(v)){bad.push(el);el.classList.add('invalid')}j<n?A[i].push(v):b.push(v)}}
+  ui.x0cells.forEach(el=>{const v=el.value.trim()===''?0:parseNum(el.value);if(!Number.isFinite(v)){bad.push(el);el.classList.add('invalid')}x0.push(v)});
+  if(bad.length){bad[0].focus();throw Error(`Hay ${bad.length} celda(s) vacía(s) o con un valor no válido (marcadas en rojo).`)}
+  return {A,b,x0};
+}
+
+/* ---------- Resultados ---------- */
+function resetResults(){
+  ui.result=null;$('xlsx').disabled=$('csv').disabled=true;
+  $('validation').innerHTML=empty('◎','Introduce los datos y pulsa <b>Calcular</b>.');
+  $('solution').innerHTML=empty('𝑥','Aquí aparecerá el vector solución.');
+  $('chart').innerHTML=empty('↘','La gráfica de convergencia aparecerá aquí.');
+  $('iterations').innerHTML=empty('☰','Sin iteraciones todavía.');
+  $('check').innerHTML=empty('✓','La comprobación aparecerá después de calcular.');
+  $('waterOut').innerHTML='';setMsg('');
+  if(ui.mode==='water')drawNetwork();
+}
+function renderDiagnostics(an){
+  const det=Number.isFinite(an.det)?fmt(an.det,8):`≈ ${an.detSign<0?'−':''}10<sup>${an.log10det.toFixed(2)}</sup>`;
+  const rhoOk=an.rho<1,stat=(cls,label,val)=>`<div class="stat ${cls}"><span>${label}</span><strong>${val}</strong></div>`;
+  let h='<div class="stats">'+
+    stat('',`Sistema`,`${an.n} × ${an.n}`)+
+    stat(an.singular?'bad':'',`Determinante`,an.singular?'≈ 0':det)+
+    stat(an.diagZero.length?'bad':'ok',`Diagonal sin ceros`,an.diagZero.length?'No':'Sí')+
+    stat(an.strict?'ok':'warn',`Dominancia estricta`,an.strict?'Cumple':'No cumple')+
+    stat(an.spd?'ok':'',`Simétrica def. positiva`,an.spd?'Sí':'No')+
+    stat(Number.isNaN(an.rho)?'':rhoOk?'ok':'bad',`Radio espectral ρ(T)`,Number.isNaN(an.rho)?'—':'≈ '+fmt(an.rho,5))+
+  '</div>';
+  let v;
+  if(an.singular)v=['bad','✕','Matriz singular','El determinante es (numéricamente) cero: el sistema no tiene solución única.'];
+  else if(an.diagZero.length)v=['bad','✕','Hay ceros en la diagonal',`Fila(s) ${an.diagZero.map(i=>i+1).join(', ')}: no se puede dividir entre a<sub>ii</sub>. Usa «Reordenar filas».`];
+  else if(an.strict)v=['ok','✓','Convergencia garantizada','A es estrictamente diagonal dominante por filas, así que Gauss-Seidel converge para cualquier x⁰.'];
+  else if(an.spd)v=['ok','✓','Convergencia garantizada','A es simétrica definida positiva, así que Gauss-Seidel converge para cualquier x⁰.'];
+  else if(rhoOk)v=['warn','!','Converge, aunque no hay dominancia',`No es diagonal dominante, pero ρ(T) ≈ ${fmt(an.rho,4)} < 1, condición necesaria y suficiente para converger.`];
+  else v=['bad','✕','Probablemente no converge',`ρ(T) ≈ ${fmt(an.rho,4)} ≥ 1. Prueba «Reordenar filas» para buscar dominancia diagonal.`];
+  h+=`<div class="verdict ${v[0]}"><span class="ic">${v[1]}</span><div><b>${v[2]}</b><p>${v[3]}</p></div></div>`;
+  const show=an.rowsDom.slice(0,40);
+  h+=`<details class="more"${an.n<=8?' open':''}><summary>Dominancia por fila: |a<sub>ii</sub>| &gt; Σ|a<sub>ij</sub>|</summary><div class="chips">${show.map((r,i)=>`<span class="chip ${r.strict?'ok':'bad'}">F${i+1}: ${fmt(r.d,6)} ${r.strict?'&gt;':'≤'} ${fmt(r.off,6)}</span>`).join('')}${an.n>40?`<span class="chip">… ${an.n-40} filas más</span>`:''}</div></details>`;
+  $('validation').innerHTML=h;
+}
+function renderSolution(R){
+  const {gs,an,res,eps}=R,last=gs.rows.at(-1),n=R.A.length;
+  const st={converged:['ok','✓ Convergencia alcanzada'],limit:['warn','Límite alcanzado sin cumplir la tolerancia'],diverged:['bad','✕ El método diverge']}[gs.status];
+  let h=`<div class="verdict ${st[0]}" style="margin:0 0 12px"><span class="ic">${st[0]==='ok'?'✓':st[0]==='warn'?'!':'✕'}</span><div><b>${st[1].replace(/^[✓✕] /,'')}</b><p>${gs.status==='converged'?`Todas las variables cumplen error &lt; ${fmt(eps)} en la iteración ${last.k}.`:gs.status==='limit'?'Se muestra la última aproximación. Aumenta el máximo de iteraciones o revisa la convergencia.':'Los valores crecen sin control; la solución mostrada no es válida.'}</p></div></div>`;
+  h+=`<div class="stats" style="margin-bottom:14px"><div class="stat"><span>Iteraciones</span><strong>${last.k}</strong></div><div class="stat"><span>Error máx. final</span><strong>${fmtE(last.max)}</strong></div><div class="stat ${res.max<1e-6*Math.max(1,...R.b.map(Math.abs))?'ok':''}"><span>Residuo máx. |Ax−b|</span><strong>${fmtE(res.max)}</strong></div><div class="stat"><span>Tiempo</span><strong>${R.ms<1?'<1':Math.round(R.ms)} ms</strong></div></div>`;
+  h+=`<div class="table-wrap" style="max-height:360px"><table class="data"><thead><tr><th>Var.</th><th>Gauss-Seidel</th><th>Elim. gaussiana</th><th>|Diferencia|</th></tr></thead><tbody>${last.x.map((v,i)=>`<tr><td>x<sub>${i+1}</sub></td><td><b>${fmt(v)}</b></td><td>${an.direct?fmt(an.direct[i]):'—'}</td><td>${an.direct?fmtE(Math.abs(v-an.direct[i])):'—'}</td></tr>`).join('')}</tbody></table></div>`;
+  $('solution').innerHTML=h;
+}
+function renderChart(rows,eps){
+  const W=640,Hh=270,L=58,Rr=18,T=18,B=38,iw=W-L-Rr,ih=Hh-T-B,N=rows.length;
+  const logs=rows.map(r=>Math.log10(Math.max(r.max,1e-300))),target=Math.log10(eps);
+  let lo=Math.floor(Math.min(target,logs.reduce((m,v)=>Math.min(m,v),Infinity))),hi=Math.ceil(Math.max(target,logs.reduce((m,v)=>Math.max(m,v),-Infinity)));
+  if(hi===lo)hi=lo+1;
+  const X=i=>L+(N===1?iw/2:iw*i/(N-1)),Y=v=>T+ih*(hi-v)/(hi-lo),step=Math.max(1,Math.ceil((hi-lo)/7));
+  let g='';
+  for(let d=lo;d<=hi;d+=step)g+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(d)}" y2="${Y(d)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(d)+4}" text-anchor="end">10<tspan dy="-6" font-size="8">${d}</tspan></text>`;
+  const tk=Math.min(N,7);
+  for(let t=0;t<tk;t++){const i=tk===1?0:Math.round(t*(N-1)/(tk-1));g+=`<text x="${X(i)}" y="${Hh-B+18}" text-anchor="middle">${rows[i].k}</text>`}
+  const pts=logs.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const area=`M${X(0)},${T+ih} L${pts.split(' ').join(' L')} L${X(N-1)},${T+ih} Z`;
+  const dots=N<=60?logs.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>`).join(''):'';
+  $('chart').innerHTML=`<div class="legend"><span><i style="background:var(--accent)"></i>Error máximo</span><span><i style="background:var(--amber)"></i>Tolerancia ${fmt(eps)}</span></div>
+  <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Gráfica del error máximo por iteración" style="font:11px var(--mono);fill:var(--muted)">
+   <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".22"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+   ${g}<line x1="${L}" x2="${L}" y1="${T}" y2="${T+ih}" stroke="var(--line)"/>
+   <path d="${area}" fill="url(#ga)"/>
+   <line x1="${L}" x2="${W-Rr}" y1="${Y(target)}" y2="${Y(target)}" stroke="var(--amber)" stroke-width="1.6" stroke-dasharray="6 5"/>
+   <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round"/>${dots}
+   <text x="${L+iw/2}" y="${Hh-4}" text-anchor="middle">iteración k</text>
+   <line id="hl" y1="${T}" y2="${T+ih}" stroke="var(--muted)" stroke-dasharray="3 3" opacity="0"/><circle id="hd" r="5" fill="var(--accent)" stroke="var(--card)" stroke-width="2" opacity="0"/>
+   <rect id="hov" x="${L}" y="${T}" width="${iw}" height="${ih}" fill="transparent"/>
+  </svg><div class="tip" id="tip"></div>`;
+  const svg=$('chart').querySelector('svg'),tip=$('tip'),hl=$('hl'),hd=$('hd');
+  $('hov').addEventListener('mousemove',ev=>{
+    const r=svg.getBoundingClientRect(),sx=(ev.clientX-r.left)*W/r.width;
+    const i=Math.max(0,Math.min(N-1,Math.round(N===1?0:(sx-L)/iw*(N-1)))),cx=X(i),cy=Y(logs[i]);
+    hl.setAttribute('x1',cx);hl.setAttribute('x2',cx);hl.setAttribute('opacity',1);hd.setAttribute('cx',cx);hd.setAttribute('cy',cy);hd.setAttribute('opacity',1);
+    tip.innerHTML=`k = ${rows[i].k} · error = ${fmtE(rows[i].max)}`;tip.style.left=cx*r.width/W+'px';tip.style.top=cy*r.height/Hh+'px';tip.style.opacity=1;
+  });
+  $('hov').addEventListener('mouseleave',()=>{tip.style.opacity=0;hl.setAttribute('opacity',0);hd.setAttribute('opacity',0)});
+}
+function renderIterations(R){
+  const {gs,eps,x0,crit}=R,rows=gs.rows,n=R.A.length,cols=3*n+2,total=rows.length;
+  const maxRows=Math.max(80,Math.floor(30000/cols));let idx=rows.map((_,i)=>i);
+  if(total>maxRows){const h=Math.floor(maxRows/2);idx=[...idx.slice(0,h),null,...idx.slice(total-h)]}
+  const et=crit==='rel'?'ε<sub>rel</sub>':'ε';
+  let h=`<div class="legend"><span><i style="background:var(--accent)"></i>Aproximaciones x<sup>(k)</sup></span><span><i style="background:var(--amber)"></i>Error por variable</span><span><i style="background:var(--teal)"></i>¿Error &lt; ${fmt(eps)}?</span><span>${total} iteraciones</span></div>`;
+  h+=`<div class="table-wrap" style="max-height:480px"><table class="data"><thead><tr><th>k</th>${Array.from({length:n},(_,i)=>`<th class="gx">x<sub>${i+1}</sub></th>`).join('')}${Array.from({length:n},(_,i)=>`<th class="ge">${et}<sub>${i+1}</sub></th>`).join('')}${Array.from({length:n},(_,i)=>`<th class="gc">¿${i+1}?</th>`).join('')}<th>Error máx.</th></tr></thead><tbody>`;
+  h+=`<tr><td>0</td>${x0.map(v=>`<td>${fmt(v)}</td>`).join('')}<td colspan="${2*n+1}" style="text-align:left;color:var(--muted);font-family:var(--sans)">vector inicial</td></tr>`;
+  for(const i of idx){
+    if(i===null){h+=`<tr class="gap"><td colspan="${cols}">… ${total-maxRows+(maxRows%2)} iteraciones intermedias ocultas (están completas en el Excel) …</td></tr>`;continue}
+    const t=rows[i];
+    h+=`<tr${i===total-1?' class="final"':''}><td>${t.k}</td>${t.x.map(v=>`<td>${fmt(v)}</td>`).join('')}${t.e.map(v=>`<td>${fmtE(v)}</td>`).join('')}${t.e.map(v=>v<eps?'<td class="yes">Sí</td>':'<td class="no">No</td>').join('')}<td><b>${fmtE(t.max)}</b></td></tr>`;
+  }
+  $('iterations').innerHTML=h+'</tbody></table></div>';
+}
+function renderCheck(R){
+  const {res,b}=R,bmax=b.reduce((m,v)=>Math.max(m,Math.abs(v)),0);
+  $('check').innerHTML=`<div class="stats" style="margin-bottom:14px"><div class="stat"><span>‖Ax − b‖<sub>∞</sub></span><strong>${fmtE(res.max)}</strong></div><div class="stat"><span>Residuo relativo ‖r‖/‖b‖</span><strong>${bmax?fmtE(res.max/bmax):'—'}</strong></div></div>
+  <div class="table-wrap" style="max-height:380px"><table class="data"><thead><tr><th>Fila</th><th>Σ a<sub>ij</sub>x<sub>j</sub></th><th>b<sub>i</sub></th><th>|Ax − b|</th></tr></thead><tbody>${res.ax.map((v,i)=>`<tr><td>${i+1}</td><td>${fmt(v)}</td><td>${fmt(b[i])}</td><td>${fmtE(res.r[i])}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- Cálculo ---------- */
+function run(){
+  try{
+    $('matrix').querySelectorAll('.invalid').forEach(e=>e.classList.remove('invalid'));
+    if(ui.mode==='water')waterModel();
+    const eps=parseNum($('eps').value),limit=parseNum($('limit').value),crit=$('crit').value;
+    if(!(eps>0))throw Error('La tolerancia debe ser un número positivo.');
+    if(!Number.isInteger(limit)||limit<1||limit>100000)throw Error('Máx. iteraciones debe ser un entero entre 1 y 100 000.');
+    const {A,b,x0}=readSystem();
+    const an=analyze(A,b);renderDiagnostics(an);
+    if(an.singular)throw Error('La matriz es singular: el sistema no tiene solución única.');
+    if(an.diagZero.length)throw Error(`Hay ceros en la diagonal (fila ${an.diagZero.map(i=>i+1).join(', ')}). Usa «Reordenar filas».`);
+    if($('strict').checked&&!an.strict)throw Error('Modo estricto activado: la matriz no es estrictamente diagonal dominante.');
+    const t0=performance.now(),gs=gaussSeidel(A,b,x0,eps,limit,crit),ms=performance.now()-t0;
+    if(!gs.rows.length)throw Error('El método diverge desde la primera iteración.');
+    const last=gs.rows.at(-1),res=residuals(A,b,last.x);
+    const R={A,b,x0,eps,limit,crit,an,gs,res,ms,mode:ui.mode,date:new Date()};
+    if(ui.mode==='water'){const H=parseNum($('head').value),c=parseNum($('cond').value),d=DEMANDS.map((_,i)=>parseNum($('d'+i).value));R.water={H,c,d,h:last.x,q:last.x.map(h=>c*(H-h))}}
+    ui.result=R;
+    renderSolution(R);renderChart(gs.rows,eps);renderIterations(R);renderCheck(R);
+    if(ui.mode==='water'){drawNetwork(last.x);renderWater(R.water)}
+    $('xlsx').disabled=$('csv').disabled=false;
+    const m={converged:[`Convergencia en ${last.k} iteraciones.`,'ok'],limit:['Se alcanzó el límite de iteraciones sin convergencia.','warn'],diverged:['El método diverge con estos datos.','bad']}[gs.status];
+    setMsg(m[0],m[1]);toast(m[0],m[1]==='ok'?'ok':m[1]==='bad'?'bad':'');
+  }catch(e){setMsg(e.message,'bad');toast(e.message,'bad')}
+}
+
+/* ---------- Exportación ---------- */
+function exportXlsx(){
+  if(!ui.result)return;
+  try{download(new Blob([zipBytes(buildWorkbook(ui.result))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Numerix_GaussSeidel.xlsx');toast('Excel generado: Resumen, Sistema e Iteraciones.','ok')}
+  catch(e){toast('No se pudo generar el Excel: '+e.message,'bad')}
+}
+function exportCsv(){
+  const R=ui.result;if(!R)return;const n=R.A.length,num=v=>Number.isFinite(v)?String(v).replace('.',','):'';
+  const head=['Iteracion',...Array.from({length:n},(_,i)=>'x'+(i+1)),...Array.from({length:n},(_,i)=>'Error '+(i+1)),...Array.from({length:n},(_,i)=>'Cumple '+(i+1)),'Error maximo'];
+  const lines=[head,[0,...R.x0.map(num)],...R.gs.rows.map(r=>[r.k,...r.x.map(num),...r.e.map(num),...r.e.map(v=>v<R.eps?'Sí':'No'),num(r.max)])].map(r=>r.join(';'));
+  download(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),'Numerix_iteraciones.csv');
+}
+
+/* ---------- Red de agua ---------- */
+function waterModel(){
+  const H=parseNum($('head').value),c=parseNum($('cond').value),d=DEMANDS.map((_,i)=>parseNum($('d'+i).value));
+  if(![H,c,...d].every(Number.isFinite))throw Error('Completa los datos de la red con números válidos.');
+  if(c<=0||d.some(v=>v<0))throw Error('La conductancia debe ser positiva y las demandas no negativas.');
+  buildGrid(4,{A:EXAMPLE_A.map(r=>r.map(v=>v*c)),b:d.map(v=>c*H-v),x0:[0,0,0,0]});
+}
+function drawNetwork(x){
+  const H=parseNum($('head').value);$('tank').textContent=`Depósito · ${Number.isFinite(H)?fmt(H):'?'} m`;
+  const P=[[70,110],[290,110],[70,215],[290,215]];
+  $('nodes').innerHTML=P.map(([a,b],i)=>{
+    const t=x&&Number.isFinite(H)&&H?Math.max(0,Math.min(1,(H-x[i])/Math.abs(H)*4)):0;
+    const fill=x?`color-mix(in srgb, var(--amber) ${Math.round(t*70)}%, var(--accent-soft))`:'var(--card2)';
+    return `<circle cx="${a}" cy="${b}" r="33" fill="${fill}" stroke="var(--accent)" stroke-width="2"/>
+      <text x="${a}" y="${b-5}" text-anchor="middle" fill="var(--ink)" font-size="11.5" font-weight="600">Zona ${i+1}</text>
+      <text x="${a}" y="${b+11}" text-anchor="middle" fill="var(--ink)" font-size="11" font-family="var(--mono)">${x?x[i].toFixed(2)+' m':'—'}</text>
+      <text x="${a}" y="${b+50}" text-anchor="middle" fill="var(--muted)" font-size="10.5">d = ${hesc($('d'+i).value)} L/s</text>`}).join('');
+}
+function renderWater(w){
+  const tq=w.q.reduce((a,c)=>a+c,0),td=w.d.reduce((a,c)=>a+c,0);
+  $('waterOut').innerHTML=`<div class="table-wrap"><table class="data"><thead><tr><th>Zona</th><th>Carga h (m)</th><th>Caudal desde depósito c(H−h)</th><th>Demanda</th></tr></thead><tbody>${w.h.map((h,i)=>`<tr><td>${i+1}</td><td>${fmt(h,8)}</td><td>${fmt(w.q[i],8)} L/s</td><td>${fmt(w.d[i])} L/s</td></tr>`).join('')}</tbody></table></div>
+  <p class="hint">Balance de masa: entra <b>${fmt(tq,8)} L/s</b> desde el depósito y se demandan <b>${fmt(td,8)} L/s</b> ${Math.abs(tq-td)<1e-3*Math.max(1,td)?'✓':'✕'}. Cargas calculadas con el modelo lineal, no son mediciones reales.</p>`;
+}
+
+/* ---------- Modo ---------- */
+const GENERAL_ONLY=['n','nMinus','nPlus','create','btnExample','btnRandom','btnPaste','btnClear','btnReorder'];
+function switchMode(m){
+  ui.mode=m;$('waterPanel').hidden=m!=='water';
+  $('general').classList.toggle('active',m==='general');$('water').classList.toggle('active',m==='water');
+  GENERAL_ONLY.forEach(id=>$(id).disabled=m==='water');
+  if(m==='water'){try{waterModel()}catch(e){setMsg(e.message,'bad')}}else buildGrid(4,{A:EXAMPLE_A,b:EXAMPLE_B});
+}
+
+/* ---------- Pegar / importar ---------- */
+function loadAugmented(grid){
+  const n=grid.length;
+  if(!n)throw Error('No se encontraron datos.');
+  const badRow=grid.findIndex(r=>r.length!==n+1);
+  if(badRow>=0)throw Error(`Con ${n} filas se esperan ${n+1} valores por fila (A | b); la fila ${badRow+1} tiene ${grid[badRow].length}.`);
+  buildGrid(n,{A:grid.map(r=>r.slice(0,n)),b:grid.map(r=>r[n])});
+  toast(`Sistema de ${n}×${n} importado.`,'ok');
+}
+
+/* ---------- Eventos ---------- */
+$('demands').innerHTML=DEMANDS.map((v,i)=>`<div class="field"><label for="d${i}">Demanda zona ${i+1} (L/s)</label><input class="input" id="d${i}" inputmode="decimal" value="${v}"></div>`).join('');
+$('general').onclick=()=>switchMode('general');
+$('water').onclick=()=>switchMode('water');
+for(const id of ['head','cond','d0','d1','d2','d3'])$(id).addEventListener('input',()=>{try{waterModel();setMsg('')}catch(e){setMsg(e.message,'bad')}});
+$('nMinus').onclick=()=>resize(ui.n-1);
+$('nPlus').onclick=()=>resize(ui.n+1);
+$('create').onclick=()=>resize(parseNum($('n').value));
+$('n').addEventListener('keydown',e=>{if(e.key==='Enter')resize(parseNum($('n').value))});
+$('btnExample').onclick=()=>{buildGrid(4,{A:EXAMPLE_A,b:EXAMPLE_B});toast('Ejemplo cargado.')};
+$('btnClear').onclick=()=>buildGrid(ui.n,{});
+$('btnRandom').onclick=()=>{
+  const n=ui.n,ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+  const A=Array.from({length:n},(_,i)=>{const r=Array.from({length:n},(_,j)=>j===i?0:(Math.random()<.35?0:ri(-9,9)));const off=r.reduce((s,v)=>s+Math.abs(v),0);r[i]=(off+ri(1,9))*(Math.random()<.85?1:-1);return r});
+  buildGrid(n,{A,b:Array.from({length:n},()=>ri(-60,60))});toast('Matriz aleatoria diagonalmente dominante.');
+};
+$('btnReorder').onclick=()=>{
+  try{
+    const s=snapshot(),A=s.A.map(r=>r.map(parseNum));
+    if(!A.flat().every(Number.isFinite))throw Error('Completa la matriz A antes de reordenar.');
+    const r=findReorder(A);
+    if(!r)throw Error('No existe un orden de filas sin ceros en la diagonal: la matriz es singular.');
+    if(r.perm.every((p,i)=>p===i)){toast(r.kind==='dominant'?'Las filas ya están en orden dominante.':'No hay un orden con dominancia; la diagonal ya no tiene ceros.');return}
+    buildGrid(ui.n,{A:r.perm.map(p=>s.A[p]),b:r.perm.map(p=>s.b[p]),x0:s.x0});
+    toast(r.kind==='dominant'?'Filas reordenadas: ahora es diagonal dominante.':'No hay orden dominante; se reordenó para quitar ceros de la diagonal.',r.kind==='dominant'?'ok':'');
+  }catch(e){toast(e.message,'bad')}
+};
+$('matrix').addEventListener('input',e=>{e.target.classList.remove('invalid');if(ui.result||$('message').textContent)resetResults()});
+$('matrix').addEventListener('keydown',e=>{
+  const t=e.target;if(!t.matches('input.cell'))return;
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))return;
+  const i=t.dataset.i!==undefined?+t.dataset.i:ui.n,j=t.dataset.i!==undefined?+t.dataset.j:+t.dataset.x0;
+  let ni=i,nj=j;
+  if(e.key==='Enter'||e.key==='ArrowDown')ni=i+1;else if(e.key==='ArrowUp')ni=i-1;else return;
+  if(ni>ui.n||(ni===ui.n&&nj>=ui.n)){ni=0;nj=j+1>ui.n?0:j+1}
+  if(ni<0)return;
+  const c=getCell(ni,nj);if(c){e.preventDefault();c.focus();c.select()}
+});
+$('matrix').addEventListener('paste',e=>{
+  const t=e.target;if(!t.matches('input.cell')||ui.mode==='water')return;
+  const text=(e.clipboardData||window.clipboardData).getData('text');if(!/[\t\n]/.test(text.trim()))return;
+  e.preventDefault();const g=parseGridText(text);if(!g.length)return;
+  try{
+    if(t.dataset.i!==undefined){
+      const i0=+t.dataset.i,j0=+t.dataset.j;
+      if(i0===0&&j0===0&&g.every(r=>r.length===g.length+1)&&g.length!==ui.n){loadAugmented(g);return}
+      let k=0;g.forEach((row,r)=>row.forEach((v,c)=>{const cell=ui.cells[i0+r]?.[j0+c];if(cell){cell.value=v;k++}}));
+      toast(`${k} valores pegados.`);
+    }else{const j0=+t.dataset.x0;g[0].forEach((v,c)=>{if(ui.x0cells[j0+c])ui.x0cells[j0+c].value=v})}
+    resetResults();
+  }catch(err){toast(err.message,'bad')}
+});
+for(const id of ['eps','limit','crit','strict'])$(id).addEventListener('input',()=>{if(ui.result)resetResults()});
+for(const id of ['eps','limit'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter')run()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();run()}});
+$('solve').onclick=run;
+$('xlsx').onclick=exportXlsx;
+$('csv').onclick=exportCsv;
+$('btnPaste').onclick=()=>{$('pasteText').value='';$('pasteDlg').showModal();$('pasteText').focus()};
+$('pasteCancel').onclick=()=>$('pasteDlg').close();
+$('pasteOk').onclick=()=>{try{loadAugmented(parseGridText($('pasteText').value));$('pasteDlg').close()}catch(e){toast(e.message,'bad')}};
+$('pasteFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('pasteText').value=String(r.result).replace(/^﻿/,'')};r.readAsText(f);e.target.value=''};
+function applyTheme(dark){document.body.classList.toggle('dark',dark);$('theme').textContent=dark?'☀':'☾';try{localStorage.setItem('numerix-theme',dark?'dark':'light')}catch{}}
+$('theme').onclick=()=>applyTheme(!document.body.classList.contains('dark'));
+(()=>{let t=null;try{t=localStorage.getItem('numerix-theme')}catch{}applyTheme(t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches)})();
+switchMode('general');
+</script>
+</body>
+</html>
